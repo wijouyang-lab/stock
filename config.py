@@ -424,22 +424,26 @@ VALID_MODES = (MODE_FULL, MODE_QUOTE)
 #: 各分项权重。趋势项 dwm / daily **二选一不叠加**，
 #: 所以满分 = 30 + 20 + 12 + 10 + 8 + 12 + 8 = 100
 SCORE_WEIGHTS: dict[str, float] = {
-    "resonance_dwm": 30.0,      # 日周月共振
-    "resonance_daily": 12.0,    # 仅日线共振（次级替代，与 dwm 二选一）
-    "double_bottom": 20.0,      # 双重底突破且当前仍在颈线上方
-    "volume_surge": 12.0,       # 当日放量
-    "macd_bull": 10.0,          # DIF > DEA
-    "kdj_bull": 8.0,            # K > D
-    "turnover": 12.0,           # 活跃度（分档）
-    "hammer": 8.0,              # 锤子线
+    "resonance_dwm": 25.0,      # 日周月共振
+    "resonance_daily": 10.0,    # 仅日线共振（次级替代，与 dwm 二选一）
+    "double_bottom": 18.0,      # 双重底突破且当前仍在颈线上方
+    "volume_surge": 10.0,       # 当日放量
+    # ---- 指标组：按重要性递减 MACD > KDJ > 背离 > 金叉 ----
+    "macd_bull": 12.0,          # DIF > DEA
+    "kdj_bull": 9.0,            # K > D
+    "divergence": 7.0,          # 价格与 DIF 的底背离
+    "golden_cross": 5.0,        # 最近几根内出现金叉（越近越高）
+    # ------------------------------------------------------
+    "turnover": 9.0,            # 活跃度（分档）
+    "hammer": 5.0,              # 锤子线
 }
 
 #: 换手率分档：(阈值%, 得分)，取满足的最高档；最高档得分应等于 SCORE_WEIGHTS["turnover"]
 TURNOVER_SCORE_TIERS: tuple[tuple[float, float], ...] = (
-    (8.0, 12.0),
-    (5.0, 10.0),
-    (3.0, 8.0),
-    (2.0, 4.0),
+    (8.0, 9.0),
+    (5.0, 7.5),
+    (3.0, 6.0),
+    (2.0, 3.0),
 )
 
 #: 分档门槛（分数）
