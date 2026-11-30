@@ -63,10 +63,13 @@ COLUMN_SPEC = {
         ("industry_rank", "行业排名"),
     ],
     "intraday": [
-        ("rank", "#"), ("industry", "行业"), ("ts_code", "代码"), ("name", "名称"),
-        ("score", "盘中分"), ("price", "现价"), ("bar_close", "K线收"),
-        ("bar_pct", "15分%"), ("pct_chg", "今日%"), ("dist_ma20_pct", "距MA20"),
-        ("vr_15m", "量比"), ("macd_15m", "MACD"), ("kdj_15m", "KDJ"),
+        # 与日线榜同构：名次/评分 → 代码/名称 → 涨幅/现价/涨跌 → 日内指标 → 行业 → 动量 → 背离/金叉
+        ("rank", "#"), ("score", "盘中分"), ("ts_code", "代码"), ("name", "名称"),
+        ("pct_chg", "涨幅"), ("price", "现价"), ("change_amount", "涨跌"),
+        ("bar_pct", "15分%"), ("bar_close", "K线收"),
+        ("dist_ma20_pct", "距MA20"), ("vr_15m", "量比"),
+        ("industry", "行业"),
+        ("macd_15m", "MACD"), ("kdj_15m", "KDJ"),
         ("divergence_15m", "背离"), ("golden_15m", "金叉"),
     ],
     "industry": [
