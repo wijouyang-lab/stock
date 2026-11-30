@@ -184,14 +184,24 @@ def fetch_15min(ts_code: str, limit: int = 120, timeout: int = 8) -> pd.DataFram
 
 
 def indicators_15m(df: pd.DataFrame) -> dict:
-    """基于 15 分钟 K 线算：量比、MACD、KDJ。数据不足返回 {}。"""
+    """基于 15 分钟 K 线算：量比、MACD、KDJ、背离、金叉。数据不足返回 {}。
+
+    注意这里的指标**全部算在 15 分钟 K 线上**（快指标），不是日线：
+      MACD(12/26/9) / KDJ(9/3/3) 用的是 15 分钟 OHLC
+      背离用"近期 8 根 vs 对照 24 根"（约 0.5 天 vs 1.5 天）
+      金叉记录"距最近一次 15 分钟金叉过了几根"
+    """
     if df is None or len(df) < 34:      # MACD(26) 至少要 34 根才有意义
         return {}
     from indicators.momentum import kdj, macd
+    from indicators.momentum_extra import divergence as _divergence
+    from indicators.momentum_extra import golden_cross as _golden_cross
 
     work = df.copy()
     work = macd(work)                   # 12/26/9
     work = kdj(work)                    # 9/3/3
+    work = _divergence(work, recent=8, prior=24)   # 15 分钟口径的背离
+    work = _golden_cross(work)                     # 15 分钟口径的金叉
     last = work.iloc[-1]
 
     vol = work["vol"].astype(float)
@@ -215,6 +225,13 @@ def indicators_15m(df: pd.DataFrame) -> dict:
         "k_15m": round(k, 1) if has_kdj else None,
         "d_15m": round(d, 1) if has_kdj else None,
         "bars_15m": int(len(work)),
+        # ---- 以下三项都是 15 分钟口径（快指标）----
+        "divergence_15m": str(last.get("divergence_label") or "—"),
+        "golden_15m": str(last.get("golden_cross_label") or "—"),
+        "gold_days_15m": (
+            int(last.get("golden_cross_days"))
+            if last.get("golden_cross_days") == last.get("golden_cross_days") else None
+        ),
     }
     # 本根 15 分钟 K 线的开/收/自身涨跌幅（给界面显示"这根线怎么走的"）
     try:
