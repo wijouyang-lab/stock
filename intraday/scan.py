@@ -166,7 +166,9 @@ def scan_market_em(pages_top: int = 3, pages_bottom: int = 1, timeout: int = 15)
                 "pct_chg": float(pct) if isinstance(pct, (int, float)) else None,
                 "turnover_rate": float(turn) if isinstance(turn, (int, float)) else None,
                 "amount_wan": round(float(amt) / 10000.0, 1) if isinstance(amt, (int, float)) else None,
-                "prev_close": None,
+                # f18 = 昨收，用来算「涨跌」额
+                "prev_close": (float(x["f18"]) if isinstance(x.get("f18"), (int, float))
+                               and float(x["f18"]) > 0 else None),
                 "quote_time": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
             })
         if len(diff) < 100:
