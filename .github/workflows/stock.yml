@@ -28,6 +28,11 @@ on:
         default: 'auto'
         type: choice
         options: [auto, scan, rank]
+      force:
+        description: '非交易时段也强制扫描（测试用，勾上才能收盘后看盘中榜）'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write             # 需要提交 docs/ 回仓库
@@ -93,8 +98,10 @@ jobs:
         run: |
           # 国内行情接口从 GitHub 美国机房偶尔会失败，重试 3 次自愈
           ok=0
+          EXTRA=""
+          if [ "${{ inputs.force }}" = "true" ]; then EXTRA="--allow-outside-session"; fi
           for i in 1 2 3; do
-            if python main.py --scan; then ok=1; break; fi
+            if python main.py --scan $EXTRA; then ok=1; break; fi
             echo "第 $i 次扫描失败，15 秒后重试…"
             sleep 15
           done
