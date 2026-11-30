@@ -231,7 +231,7 @@ RANK_COLUMNS = (
     "rank", "industry", "industry_rank", "ts_code", "name", "score",
     "pct_chg", "turnover_rate", "amount_wan", "daily_score", "tier",
     "ma20_live", "dist_ma20_pct", "ma20_side",
-    "vr_15m", "macd_15m", "kdj_15m",
+    "vr_15m", "macd_15m", "kdj_15m", "divergence_15m", "golden_15m",
     "bar_time", "bar_close", "bar_pct",
 )
 
@@ -440,7 +440,8 @@ def enrich_picks(picks: pd.DataFrame) -> pd.DataFrame:
     info = enrich(picks["ts_code"].astype(str).tolist())
     out = picks.copy()
     for col, key in (("vr_15m", "vr_15m"), ("macd_15m", "macd_15m"),
-                     ("kdj_15m", "kdj_15m"), ("dif_15m", "dif_15m"),
+                     ("kdj_15m", "kdj_15m"), ("divergence_15m", "divergence_15m"),
+                     ("golden_15m", "golden_15m"), ("dif_15m", "dif_15m"),
                      ("dea_15m", "dea_15m"), ("k_15m", "k_15m"), ("d_15m", "d_15m"),
                      ("bar_time", "bar_time"), ("bar_open", "bar_open"),
                      ("bar_close", "bar_close"), ("bar_pct", "bar_pct")):
