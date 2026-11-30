@@ -1269,8 +1269,8 @@ def cmd_scan(args: argparse.Namespace) -> int:
         return 3
 
     scored = score_market(raw)
-    scored = apply_dwm_filter(scored)      # 月线空头剔除 + 周线多头加分
     ind = industry_table(scored, top=10)
+    scored = apply_dwm_filter(scored)      # 月线空头剔除 + 周线多头加分
     # 方案 B：行业优先 ∪ 全市场个股强度（两路并集，各带来源标记）
     picks = pick_union(scored)
     if "bucket" in picks.columns:
