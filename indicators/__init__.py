@@ -210,7 +210,7 @@ __all__ = [
 # 子模块里的 `from indicators import register` 才能拿到可用的注册函数。
 # --------------------------------------------------------------------------
 from indicators import _util  # noqa: E402,F401
-from indicators import candles, momentum, patterns, resample, resonance, volume  # noqa: E402,F401
+from indicators import candles, momentum, momentum_extra, patterns, resample, resonance, volume  # noqa: E402,F401
 
 #: 需要多日历史才能算出有意义数值的指标（用于历史不足时提示）
 HISTORY_SENSITIVE: tuple[str, ...] = ("macd", "resonance", "double_bottom", "double_top")
