@@ -13,13 +13,17 @@ screener.scoring — 评分与推荐分层（--score）
 ------------------
 | 分项 | 条件 | 满分 | 说明 |
 | --- | --- | --- | --- |
-| 趋势（共振） | `resonance_dwm` / 仅 `resonance_daily` | 30 / 12 | **二选一，不叠加** |
-| 形态（双底） | 10 日内突破颈线 且 当前仍在颈线上方 | 20 | 与 double_bottom 规则同口径 |
-| 量能（放量） | `volume_surge`（≥1.5 或 ≥80 分位，看配置） | 12 | 缩量不加分 |
-| 动量 MACD | `dif > dea` | 10 | |
-| 动量 KDJ | `k > d` | 8 | |
-| 活跃度 | 换手率分档 ≥8% / ≥5% / ≥3% / ≥2% | 12 / 10 / 8 / 4 | 分档取最高档 |
-| K 线 | 锤子线 | 8 | |
+| 趋势（共振） | `resonance_dwm` / 仅 `resonance_daily` | 25 / 10 | **二选一，不叠加** |
+| 形态（双底） | 10 日内突破颈线 且 当前仍在颈线上方 | 18 | 与 double_bottom 规则同口径 |
+| 量能（放量） | `volume_surge`（≥1.5 或 ≥80 分位，看配置） | 10 | 缩量不加分 |
+| 动量 MACD | `dif > dea` | 12 | 指标组内权重最高 |
+| 动量 KDJ | `k > d` | 9 | |
+| 背离 | 价格创新低但 DIF 低点抬高 | 7 | 60 根窗口（近期 15 / 对照 45） |
+| 金叉 | 距最近一次金叉 ≤10 根 | 5 | 越近越高：100%/70%/40%/20% |
+| 活跃度 | 换手率分档 ≥8% / ≥5% / ≥3% / ≥2% | 9 / 7.5 / 6 / 3 | 分档取最高档 |
+| K 线 | 锤子线 | 5 | |
+
+指标组内部按重要性递减：**MACD(12) > KDJ(9) > 背离(7) > 金叉(5)**。
 
 分档（``config.SCORE_TIERS``）
 ------------------------------
@@ -64,6 +68,8 @@ COMPONENT_LABELS: dict[str, str] = {
     "volume_surge": "放量",
     "macd_bull": "MACD多头",
     "kdj_bull": "KDJ多头",
+    "divergence": "底背离",
+    "golden_cross": "金叉",
     "turnover": "活跃度",
     "hammer": "锤子线",
 }
@@ -149,7 +155,8 @@ class Scorer:
         trend = max(self.weights.get("resonance_dwm", 0), self.weights.get("resonance_daily", 0))
         others = sum(
             self.weights.get(k, 0)
-            for k in ("double_bottom", "volume_surge", "macd_bull", "kdj_bull", "turnover", "hammer")
+            for k in ("double_bottom", "volume_surge", "macd_bull", "kdj_bull",
+                      "divergence", "golden_cross", "turnover", "hammer")
         )
         return float(trend + others)
 
@@ -168,6 +175,12 @@ class Scorer:
              "points": self.weights.get("macd_bull", 0), "rule": "DIF > DEA"},
             {"key": "kdj_bull", "label": COMPONENT_LABELS["kdj_bull"],
              "points": self.weights.get("kdj_bull", 0), "rule": "K > D"},
+            {"key": "divergence", "label": COMPONENT_LABELS["divergence"],
+             "points": self.weights.get("divergence", 0),
+             "rule": "价格创新低但 DIF 低点抬高（60 根窗口）"},
+            {"key": "golden_cross", "label": COMPONENT_LABELS["golden_cross"],
+             "points": self.weights.get("golden_cross", 0),
+             "rule": "距金叉 ≤0/3/5/10 根 → 100%/70%/40%/20%"},
             {"key": "turnover", "label": COMPONENT_LABELS["turnover"],
              "points": self.weights.get("turnover", 0),
              "rule": "分档：" + "、".join(f"≥{t:g}% → {p:g}" for t, p in self.turnover_tiers)},
@@ -224,6 +237,25 @@ class Scorer:
             np.where(_flag(df, "kdj_bull") if "kdj_bull" in df.columns
                      else (_numeric(df, "k") > _numeric(df, "d")).fillna(False),
                      float(w.get("kdj_bull", 0)), 0.0), index=df.index)
+
+        # 底背离：价格创新低但 DIF 没创新低（动能衰竭）。顶背离不加分（不扣分）
+        if "divergence" in df.columns:
+            flag = _numeric(df, "divergence").fillna(0.0)
+            div_pts = np.where(flag > 0, float(w.get("divergence", 0)), 0.0)
+        else:
+            div_pts = 0.0
+        out["divergence"] = pd.Series(div_pts, index=df.index)
+
+        # 金叉：越近越高（当天满分 → 3 根内 70% → 5 根内 40% → 10 根内 20%）
+        full = float(w.get("golden_cross", 0))
+        days = _numeric(df, "golden_cross_days") if "golden_cross_days" in df.columns \
+            else pd.Series(np.inf, index=df.index)
+        cross_pts = pd.Series(0.0, index=df.index)
+        cross_pts = cross_pts.mask(days <= 10, full * 0.2)
+        cross_pts = cross_pts.mask(days <= 5, full * 0.4)
+        cross_pts = cross_pts.mask(days <= 3, full * 0.7)
+        cross_pts = cross_pts.mask(days <= 0, full)
+        out["golden_cross"] = cross_pts.fillna(0.0)
         out["turnover"] = _turnover_points(df, self.turnover_tiers) * (
             w.get("turnover", 0) / max(p for _, p in self.turnover_tiers)
         )
