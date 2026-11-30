@@ -1219,7 +1219,7 @@ def cmd_publish(args: argparse.Namespace) -> int:
 def cmd_scan(args: argparse.Namespace) -> int:
     """--scan：全市场盘中扫描 → 先排行业，再在强行业里给个股打分。"""
     from intraday.scan import (enrich_picks, format_table, industry_table,
-                               pick_by_industry, save_scan, scan_market, score_market)
+                               pick_union, save_scan, scan_market, score_market)
 
     setup_logging(verbose=args.verbose, tag="scan")
     print(THIN)
@@ -1249,8 +1249,13 @@ def cmd_scan(args: argparse.Namespace) -> int:
 
     scored = score_market(raw)
     ind = industry_table(scored, top=10)
-    picks = pick_by_industry(scored, top_industries=5, per_industry=5, max_total=20)
-    picks = enrich_picks(picks)          # 15 分钟量比/MACD/KDJ（只抓这 20 只）
+    # 方案 B：行业优先 ∪ 全市场个股强度（两路并集，各带来源标记）
+    picks = pick_union(scored)
+    if "bucket" in picks.columns:
+        n_ind = int((picks["bucket"] == "行业优先").sum())
+        n_mkt = int((picks["bucket"] == "个股强度").sum())
+        logger.info("候选池：行业优先 %d 只 + 个股强度 %d 只 = %d 只", n_ind, n_mkt, len(picks))
+    picks = enrich_picks(picks)          # 15 分钟 + 60 分钟指标（只抓这批候选）
 
     # ---- 行业强度榜 ----
     print(f"\n【行业强度】按平均涨幅 + 上涨家数占比（扫描 {len(scored)} 只）")
