@@ -232,6 +232,7 @@ RANK_COLUMNS = (
     "pct_chg", "change_amount", "turnover_rate", "amount_wan", "daily_score", "tier",
     "ma20_live", "dist_ma20_pct", "ma20_side",
     "vr_15m", "macd_15m", "kdj_15m", "divergence_15m", "golden_15m",
+    "dir_60m", "divergence_60m", "score_h1",
     "bar_time", "bar_close", "bar_pct",
 )
 
@@ -339,11 +340,11 @@ def score_market(df: pd.DataFrame) -> pd.DataFrame:
     """给全市场快照打"盘中分"，并标注行业与行业排名。
 
     盘中分（满分 100）：
-        涨幅     45  —— 当日涨幅在横截面中的百分位
-        换手     20  —— 换手率百分位（资金活跃度）
-        量能     15  —— 成交额百分位（真金白银）
-        日线底分 10  —— 昨天日线评分 /100 × 10（结构质量）
-        MA20 位置 10 —— 现价站在"实时 MA20"上方给满，跌破给 0
+        涨幅     38  —— 当日涨幅在横截面中的百分位
+        换手     18  —— 换手率百分位（资金活跃度）
+        量能     13  —— 成交额百分位（真金白银）
+        日线底分  7  —— 昨天日线评分 /100 × 7（结构质量）
+        MA20 位置 9  —— 现价站在"实时 MA20"上方给满，跌破给 0
     """
     if df is None or df.empty:
         return df
@@ -378,14 +379,17 @@ def score_market(df: pd.DataFrame) -> pd.DataFrame:
     ]
     above = (out["ma20_side"] == "上方").astype(float)
 
+    w = config.INTRADAY_SCORE_WEIGHTS
+    # 前五项合计 85 分；h1（15 分）要等抓到 60 分钟线才补得上，见 enrich_picks
     score = (
-        _pct_rank(pct) * 45.0
-        + _pct_rank(turn) * 20.0
-        + _pct_rank(amt) * 15.0
-        + (out["daily_score"].clip(0, 100) / 100.0) * 10.0
-        + above * 10.0
+        _pct_rank(pct) * w["pct_chg"]
+        + _pct_rank(turn) * w["turnover"]
+        + _pct_rank(amt) * w["amount"]
+        + (out["daily_score"].clip(0, 100) / 100.0) * w["daily"]
+        + above * w["ma20"]
     )
-    out["score"] = score.round(1)
+    out["score_base"] = score.round(1)
+    out["score"] = out["score_base"]
 
     # 行业强度：行业平均涨幅 + 上涨家数占比，合成 0~1 的强度值
     grp = out.groupby("industry")
@@ -442,6 +446,7 @@ def enrich_picks(picks: pd.DataFrame) -> pd.DataFrame:
     for col, key in (("vr_15m", "vr_15m"), ("macd_15m", "macd_15m"),
                      ("kdj_15m", "kdj_15m"), ("divergence_15m", "divergence_15m"),
                      ("golden_15m", "golden_15m"), ("dif_15m", "dif_15m"),
+                     ("dir_60m", "dir_60m"), ("divergence_60m", "divergence_60m"),
                      ("dea_15m", "dea_15m"), ("k_15m", "k_15m"), ("d_15m", "d_15m"),
                      ("bar_time", "bar_time"), ("bar_open", "bar_open"),
                      ("bar_close", "bar_close"), ("bar_pct", "bar_pct")):
@@ -452,6 +457,23 @@ def enrich_picks(picks: pd.DataFrame) -> pd.DataFrame:
         price = pd.to_numeric(out["price"], errors="coerce")
         prev = pd.to_numeric(out["prev_close"], errors="coerce")
         out["change_amount"] = (price - prev).round(2)
+
+    # ---- 1 小时方向：定"该不该做"，15 分钟金叉定"什么时候做" ----
+    h1 = float(config.INTRADAY_SCORE_WEIGHTS["h1"])
+    bull = out.get("dir_60m", pd.Series("—", index=out.index)).astype(str).eq("多头")
+    golden = out.get("golden_15m", pd.Series("—", index=out.index)).astype(str).ne("—")
+    pts = pd.Series(0.0, index=out.index)
+    pts = pts.mask(bull, float(config.INTRADAY_H1_BULL_ONLY))
+    pts = pts.mask(bull & golden, h1)          # 顺势 + 回调金叉 = 满分
+    out["score_h1"] = pts.round(1)
+    base = pd.to_numeric(out.get("score_base", out["score"]), errors="coerce").fillna(0.0)
+    out["score"] = (base + pts).round(1)
+
+    # 加了 1H 分之后重新排序、重编排名
+    out = out.sort_values(["score", "score_base"], ascending=[False, False], kind="mergesort")
+    out = out.reset_index(drop=True)
+    if "rank" in out.columns:
+        out["rank"] = range(1, len(out) + 1)
     return out
 
 
