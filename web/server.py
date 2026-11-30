@@ -53,14 +53,14 @@ REFRESH_SECONDS = 60
 #: 各表只展示这些列（原始列名 -> 中文表头）；不在表里的列不显示，避免 100+ 列糊成一片
 COLUMN_SPEC = {
     "ranking": [
-        ("score", "评分"), ("tier", "档位"), ("signal", "信号"), ("state", "状态"),
-        ("ts_code", "代码"), ("name", "名称"), ("industry", "行业"),
-        # 换手/量比/MACD/KDJ 紧跟行业，方便横向比较同一板块的活跃度
-        ("turnover", "换手%"), ("volume_ratio_5", "量比"),
+        ("score", "评分"), ("tier", "档位"), ("signal", "信号"),
+        ("ts_code", "代码"), ("name", "名称"),
+        ("pct_chg", "涨幅"), ("close", "现价"), ("change", "涨跌"),
+        ("turnover", "换手率"), ("volume_ratio_5", "量比"),
+        ("industry", "行业"),
         ("macd_side", "MACD"), ("kdj_side", "KDJ"),
-        ("close", "收盘"), ("pct_chg", "涨跌%"), ("ma20", "MA20"),
-        ("industry_rank", "行业排名"), ("rank_in_industry", "行业内"),
-        ("hit_count", "命中"),
+        ("divergence_label", "背离"),
+        ("industry_rank", "行业排名"),
     ],
     "intraday": [
         ("rank", "#"), ("industry", "行业"), ("ts_code", "代码"), ("name", "名称"),
