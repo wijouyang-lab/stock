@@ -38,7 +38,7 @@ logger = logging.getLogger(__name__)
 _URL = (
     "http://push2his.eastmoney.com/api/qt/stock/kline/get?"
     "secid={secid}&fields1=f1,f2,f3,f4,f5,f6&fields2=f51,f52,f53,f54,f55,f56,f57&"
-    "klt=15&fqt=1&end=20500101&lmt={limit}"
+    "klt={klt}&fqt=1&end=20500101&lmt={limit}"
 )
 _HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
@@ -50,8 +50,8 @@ CACHE_TTL = 600
 REQUEST_GAP = 0.25
 
 
-def _cache_path(ts_code: str) -> Path:
-    return Path(config.CACHE_DIR) / "_kline15" / f"{ts_code}.json"
+def _cache_path(ts_code: str, klt: int = 15) -> Path:
+    return Path(config.CACHE_DIR) / f"_kline{klt}" / f"{ts_code}.json"
 
 
 def to_secid(ts_code: str) -> str:
@@ -61,9 +61,10 @@ def to_secid(ts_code: str) -> str:
     return f"{market}.{code}"
 
 
-def _fetch_raw(ts_code: str, limit: int, timeout: int, retries: int = 3) -> list[str]:
+def _fetch_raw(ts_code: str, limit: int, timeout: int, retries: int = 3,
+               klt: int = 15) -> list[str]:
     """抓原始 klines 列表（带重试与缓存）。"""
-    cache = _cache_path(ts_code)
+    cache = _cache_path(ts_code, klt)
     try:
         if cache.is_file() and (time.time() - cache.stat().st_mtime) < CACHE_TTL:
             cached = json.loads(cache.read_text(encoding="utf-8"))
@@ -72,7 +73,7 @@ def _fetch_raw(ts_code: str, limit: int, timeout: int, retries: int = 3) -> list
     except Exception:  # noqa: BLE001
         pass
 
-    url = _URL.format(secid=to_secid(ts_code), limit=int(limit))
+    url = _URL.format(secid=to_secid(ts_code), limit=int(limit), klt=int(klt))
     for attempt in range(retries):
         try:
             req = urllib.request.Request(url, headers=_HEADERS)
@@ -143,7 +144,8 @@ def _fetch_sina(ts_code: str, limit: int = 120, timeout: int = 8) -> list[dict]:
     return []
 
 
-def fetch_15min(ts_code: str, limit: int = 120, timeout: int = 8) -> pd.DataFrame:
+def fetch_15min(ts_code: str, limit: int = 120, timeout: int = 8,
+                klt: int = 15) -> pd.DataFrame:
     """抓取 15 分钟 K 线，返回 DataFrame(dt, open, close, high, low, vol)。
 
     最后一根若仍在形成中（结束时间 > 现在）会被丢掉。
@@ -151,9 +153,12 @@ def fetch_15min(ts_code: str, limit: int = 120, timeout: int = 8) -> pd.DataFram
     rows = []
     now = datetime.now()
 
-    klines = _fetch_raw(ts_code, limit, timeout)
+    klines = _fetch_raw(ts_code, limit, timeout, klt=klt)
     if not klines:
-        # 东财被限频时回退新浪
+        # 东财被限频时回退新浪 —— 但新浪只有 15 分钟线，
+        # 抓 60 分钟时宁可返回空（下面会判数据不足），也不能拿 15 分钟冒充 60 分钟
+        if klt != 15:
+            return pd.DataFrame()
         rows = [r for r in _fetch_sina(ts_code, limit, timeout) if r["dt"] <= now]
         if not rows:
             return pd.DataFrame()
@@ -249,27 +254,73 @@ def indicators_15m(df: pd.DataFrame) -> dict:
     return info
 
 
+def fetch_60min(ts_code: str, limit: int = 120, timeout: int = 8) -> pd.DataFrame:
+    """抓 60 分钟 K 线（东财同一接口，klt=60）。
+
+    A 股的 60 分钟线不是整点：一天 4 根 —— 10:30 / 11:30 / 14:00 / 15:00
+    （11:30~14:00 之间是午休，接口会直接跳过）。
+    """
+    return fetch_15min(ts_code, limit=limit, timeout=timeout, klt=60)
+
+
+def indicators_60m(df: pd.DataFrame) -> dict:
+    """基于 60 分钟 K 线算"方向"：MACD 多空 + 背离。数据不足返回 {}。
+
+    60 分钟线一天只有 4 根，所以：
+      MACD(12/26/9) 需要 34 根 ≈ 8.5 个交易日
+      背离窗口取"近期 8 根 vs 对照 24 根"≈ 2 天 vs 6 天
+    """
+    if df is None or len(df) < 34:
+        return {}
+    from indicators.momentum import macd
+    from indicators.momentum_extra import divergence as _divergence
+
+    work = macd(df.copy())
+    work = _divergence(work, recent=8, prior=24)
+    last = work.iloc[-1]
+
+    dif = float(last["dif"]) if last["dif"] == last["dif"] else None
+    dea = float(last["dea"]) if last["dea"] == last["dea"] else None
+    if dif is None or dea is None:
+        return {}
+    return {
+        "dir_60m": "多头" if dif > dea else "空头",
+        "divergence_60m": str(last.get("divergence_label") or "—"),
+        "dif_60m": round(dif, 3),
+        "dea_60m": round(dea, 3),
+        "bars_60m": int(len(work)),
+        "bar_time_60m": (last["dt"].strftime("%H:%M")
+                         if hasattr(last["dt"], "strftime") else ""),
+    }
+
+
 def enrich(codes: list[str], limit: int = 120) -> dict[str, dict]:
     """批量抓 15 分钟 K 线并算指标（失败的单只跳过，不影响整体）。"""
     out: dict[str, dict] = {}
     failed: list[str] = []
     for i, code in enumerate(codes):
+        info: dict = {}
         try:
             info = indicators_15m(fetch_15min(code, limit=limit))
-            if info:
-                out[code] = info
-            else:
-                failed.append(code)
         except Exception as exc:  # noqa: BLE001
-            failed.append(code)
             logger.debug("15分钟K线失败 %s：%s", code, exc)
+        try:
+            info.update(indicators_60m(fetch_60min(code, limit=limit)))
+        except Exception as exc:  # noqa: BLE001
+            logger.debug("60分钟K线失败 %s：%s", code, exc)
+        if info:
+            out[code] = info
+        else:
+            failed.append(code)
         if i < len(codes) - 1:
             time.sleep(REQUEST_GAP)
+    has60 = sum(1 for v in out.values() if v.get("dir_60m"))
     if len(out) < len(codes):
-        logger.warning("15分钟指标：%d/%d 只成功（%d 只数据不足或抓取失败）",
-                       len(out), len(codes), len(failed))
+        logger.warning("15分钟指标：%d/%d 只成功（%d 只数据不足或抓取失败），60分钟可用 %d 只",
+                       len(out), len(codes), len(failed), has60)
     else:
-        logger.info("15分钟指标：%d/%d 只成功", len(out), len(codes))
+        logger.info("15分钟指标：%d/%d 只成功，60分钟可用 %d 只",
+                    len(out), len(codes), has60)
     return out
 
 
