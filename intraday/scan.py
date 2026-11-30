@@ -228,7 +228,7 @@ def _f(value, spec: str = ".2f") -> str:
 # 行业优先：先排行业，再在强行业里给个股打分
 # --------------------------------------------------------------------------
 RANK_COLUMNS = (
-    "rank", "industry", "industry_rank", "ts_code", "name", "score",
+    "rank", "bucket", "industry", "industry_rank", "ts_code", "name", "score",
     "pct_chg", "change_amount", "turnover_rate", "amount_wan", "daily_score", "tier",
     "ma20_live", "dist_ma20_pct", "ma20_side",
     "vr_15m", "macd_15m", "kdj_15m", "divergence_15m", "golden_15m",
@@ -435,6 +435,45 @@ def pick_by_industry(scored: pd.DataFrame, top_industries: int = 5,
     return out
 
 
+def pick_union(
+    scored: pd.DataFrame,
+    top_industries: int | None = None,
+    per_industry: int | None = None,
+    market_top: int | None = None,
+    max_total: int | None = None,
+) -> pd.DataFrame:
+    """候选池 = 行业优先 ∪ 全市场个股强度。
+
+    为什么要有第二路：只按"前 5 个行业"选，会把"个股很强但行业排第 6"的票全部漏掉。
+    两路并集后再各自标注来源（bucket），榜单上一眼能看出这只票是怎么进来的。
+
+    注意：这里只用 85 分基础分排序（1H 要等抓到分钟线才有，见 enrich_picks）。
+    """
+    if scored is None or scored.empty:
+        return scored
+    top_industries = int(config.INTRADAY_TOP_INDUSTRIES if top_industries is None else top_industries)
+    per_industry = int(config.INTRADAY_PER_INDUSTRY if per_industry is None else per_industry)
+    market_top = int(config.INTRADAY_MARKET_TOP if market_top is None else market_top)
+    max_total = int(config.INTRADAY_MAX_PICKS if max_total is None else max_total)
+
+    # 第一路：强行业内选股
+    by_industry = pick_by_industry(scored, top_industries=top_industries,
+                                   per_industry=per_industry, max_total=max_total)
+    by_industry = by_industry.copy()
+    by_industry["bucket"] = "行业优先"
+
+    # 第二路：全市场基础分前列（不看行业），去掉已在第一路的
+    market = scored.sort_values("score", ascending=False).head(market_top).copy()
+    market = market[~market["ts_code"].isin(by_industry["ts_code"])]
+    market["bucket"] = "个股强度"
+
+    out = pd.concat([by_industry, market], ignore_index=True)
+    out = out.drop_duplicates(subset=["ts_code"], keep="first").head(max_total)
+    out = out.reset_index(drop=True)
+    out["rank"] = range(1, len(out) + 1)
+    return out
+
+
 def enrich_picks(picks: pd.DataFrame) -> pd.DataFrame:
     """给选出的股票补 15 分钟指标（量比/MACD/KDJ）——只抓这几十只，秒级。"""
     if picks is None or picks.empty:
@@ -489,6 +528,6 @@ def industry_table(scored: pd.DataFrame, top: int = 10) -> pd.DataFrame:
 
 __all__ = [
     "universe_codes", "scan_market", "scan_market_em", "top_movers", "save_scan", "format_table",
-    "score_market", "pick_by_industry", "industry_table", "enrich_picks", "load_industry",
+    "score_market", "pick_by_industry", "pick_union", "industry_table", "enrich_picks", "load_industry",
     "load_daily_scores", "SCAN_COLUMNS", "RANK_COLUMNS",
 ]
