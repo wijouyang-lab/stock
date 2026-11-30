@@ -822,7 +822,9 @@ def screen_local(
         # ---- 3b2) 导出"周线/月线方向"，供盘中扫描做月线一票否决 + 周线加分 ----
         try:
             if {"resonance_weekly", "resonance_monthly"} <= set(merged.columns):
-                flags = pd.DataFrame({
+                import pandas as _pd  # main.py 顶层没引入 pandas，这里局部导入
+
+                flags = _pd.DataFrame({
                     "ts_code": merged["ts_code"],
                     "week_bull": merged["resonance_weekly"].astype("object"),
                     "month_bull": merged["resonance_monthly"].astype("object"),
