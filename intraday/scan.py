@@ -94,7 +94,7 @@ def scan_market(codes: list[str] | None = None, source: str | None = None) -> pd
 _EM_URL = ("http://push2.eastmoney.com/api/qt/clist/get?"
            "pn={pn}&pz=100&po={po}&np=1&fltt=2&invt=2&fid=f3"
            "&fs=m:0+t:6,m:0+t:80,m:1+t:2,m:1+t:23"
-           "&fields=f12,f14,f2,f3,f8,f6")
+           "&fields=f12,f14,f2,f3,f8,f6,f17,f18")   # f17=今开 f18=昨收
 
 
 def _ts_code_from_em(code: str) -> str:
