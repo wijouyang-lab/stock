@@ -234,7 +234,7 @@ RANK_COLUMNS = (
     "pct_chg", "change_amount", "turnover_rate", "amount_wan", "daily_score", "tier",
     "ma20_live", "dist_ma20_pct", "ma20_side",
     "vr_15m", "macd_15m", "kdj_15m", "divergence_15m", "golden_15m",
-    "dir_60m", "divergence_60m", "score_h1", "week_bull", "month_bull",
+    "dir_60m", "divergence_60m", "score_h1",
     "bar_time", "bar_close", "bar_pct",
 )
 
@@ -437,91 +437,6 @@ def pick_by_industry(scored: pd.DataFrame, top_industries: int = 5,
     return out
 
 
-_DWM_CACHE: dict[str, dict] | None = None
-
-
-def load_dwm_flags() -> dict[str, dict]:
-    """读"周线/月线方向"表（由每晚收盘选股导出）。
-
-    返回 {ts_code: {"week_bull": bool|None, "month_bull": bool|None}}。
-    找不到文件时返回空字典 —— 调用方会跳过过滤（不能让缺文件把榜单清空）。
-    """
-    global _DWM_CACHE
-    if _DWM_CACHE is not None:
-        return _DWM_CACHE
-    for base in (Path(config.BASE_DIR) / "docs" / "data", Path(config.REPORT_DIR)):
-        f = Path(base) / "dwm_flags.csv"
-        if not f.is_file():
-            continue
-        try:
-            df = pd.read_csv(f)
-        except Exception as exc:  # noqa: BLE001
-            logger.warning("读取周月线方向失败：%s", exc)
-            continue
-        out: dict[str, dict] = {}
-        for r in df.itertuples(index=False):
-            out[str(r.ts_code)] = {
-                "week_bull": _as_bool(getattr(r, "week_bull", None)),
-                "month_bull": _as_bool(getattr(r, "month_bull", None)),
-            }
-        _DWM_CACHE = out
-        logger.info("周月线方向：%d 只（周线多头 %d，月线空头 %d）", len(out),
-                    sum(1 for v in out.values() if v["week_bull"] is True),
-                    sum(1 for v in out.values() if v["month_bull"] is False))
-        return out
-    _DWM_CACHE = {}
-    return _DWM_CACHE
-
-
-def _as_bool(v: object) -> bool | None:
-    """CSV 里是 True/False/空 —— 空表示"历史不足，不知道"，必须与 False 区分开。"""
-    if v is None:
-        return None
-    s = str(v).strip().lower()
-    if s in ("true", "1", "yes"):
-        return True
-    if s in ("false", "0", "no"):
-        return False
-    return None
-
-
-def apply_dwm_filter(df: pd.DataFrame) -> pd.DataFrame:
-    """周线加分 + 月线空头一票否决。
-
-    - 月线明确空头（resonance_monthly=False）→ 直接从候选池剔除
-    - 月线未知（NaN，历史不足）→ 保留，不否决
-    - 周线多头 → 加 config.INTRADAY_WEEK_BONUS 分
-    """
-    flags = load_dwm_flags()
-    if not flags or df is None or df.empty:
-        return df
-    out = df.copy()
-    out["week_bull"] = out["ts_code"].astype(str).map(
-        lambda c: (flags.get(c) or {}).get("week_bull"))
-    out["month_bull"] = out["ts_code"].astype(str).map(
-        lambda c: (flags.get(c) or {}).get("month_bull"))
-
-    bearish = out["month_bull"].map(lambda v: v is False)
-    n_veto = int(bearish.sum())
-    if n_veto:
-        out = out[~bearish].copy()
-        logger.info("月线空头剔除 %d 只（剩余 %d 只）", n_veto, len(out))
-
-    out["week_label"] = out["week_bull"].map(lambda v: "多头" if v is True else ("空头" if v is False else "—"))
-    out["month_label"] = out["month_bull"].map(lambda v: "多头" if v is True else ("空头" if v is False else "—"))
-
-    bonus = float(config.INTRADAY_WEEK_BONUS)
-    week_up = out["week_bull"].map(lambda v: v is True)
-    if "score_base" in out.columns:
-        out["score_base"] = (pd.to_numeric(out["score_base"], errors="coerce")
-                             + week_up.astype(float) * bonus).round(1)
-        out["score"] = out["score_base"]
-    else:
-        out["score"] = (pd.to_numeric(out.get("score", 0), errors="coerce")
-                        + week_up.astype(float) * bonus).round(1)
-    return out.reset_index(drop=True)
-
-
 def pick_union(
     scored: pd.DataFrame,
     top_industries: int | None = None,
@@ -615,7 +530,6 @@ def industry_table(scored: pd.DataFrame, top: int = 10) -> pd.DataFrame:
 
 __all__ = [
     "universe_codes", "scan_market", "scan_market_em", "top_movers", "save_scan", "format_table",
-    "score_market", "pick_by_industry", "pick_union",
-    "apply_dwm_filter", "load_dwm_flags", "industry_table", "enrich_picks", "load_industry",
+    "score_market", "pick_by_industry", "pick_union", "industry_table", "enrich_picks", "load_industry",
     "load_daily_scores", "SCAN_COLUMNS", "RANK_COLUMNS",
 ]

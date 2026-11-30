@@ -71,8 +71,7 @@ COLUMN_SPEC = {
         ("industry", "行业"),
         ("macd_15m", "MACD"), ("kdj_15m", "KDJ"),
         ("divergence_15m", "背离"), ("golden_15m", "金叉"),
-        ("dir_60m", "1H方向"), ("divergence_60m", "1H背离"),
-        ("week_label", "周线"), ("month_label", "月线"), ("bucket", "来源"),
+        ("dir_60m", "1H方向"), ("divergence_60m", "1H背离"), ("bucket", "来源"),
     ],
     "industry": [
         ("industry_rank", "#"), ("industry", "行业"), ("count", "家数"),

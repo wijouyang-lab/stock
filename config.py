@@ -525,15 +525,13 @@ INTRADAY_SCAN_BOTTOM = 10
 #: 盘中分权重（合计 100）。h1 是"1 小时方向"，只在选出候选后才拿得到数据，
 #: 所以 score_market 先算前五项（合计 85），enrich 之后再补上 h1 的 15 分。
 INTRADAY_SCORE_WEIGHTS: dict[str, float] = {
-    "pct_chg": 33.0,      # 当日涨幅（横截面百分位）
+    "pct_chg": 38.0,      # 当日涨幅（横截面百分位）
     "turnover": 18.0,     # 换手率
     "amount": 13.0,       # 成交额
     "ma20": 9.0,          # 现价在实时 MA20 上方
     "daily": 7.0,         # 昨日日线评分（结构质量）
     "h1": 15.0,           # 1 小时方向（顺势加分）
 }
-#: 周线方向加分（从 pct_chg 挪过来的 5 分）；月线空头直接一票否决
-INTRADAY_WEEK_BONUS = 5.0
 #: 1 小时 K 线的前半段：多头给多少（配合 15M 金叉给满分）
 INTRADAY_H1_BULL_POINTS = 15.0
 INTRADAY_H1_BULL_ONLY = 7.5

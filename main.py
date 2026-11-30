@@ -819,23 +819,6 @@ def screen_local(
         merged = universe.merge(snapshot, on="ts_code", how="left", suffixes=("", "_ind"))
         merged = ensure_turnover(merged)
 
-        # ---- 3b2) 导出"周线/月线方向"，供盘中扫描做月线一票否决 + 周线加分 ----
-        try:
-            if {"resonance_weekly", "resonance_monthly"} <= set(merged.columns):
-                flags = pd.DataFrame({
-                    "ts_code": merged["ts_code"],
-                    "week_bull": merged["resonance_weekly"].astype("object"),
-                    "month_bull": merged["resonance_monthly"].astype("object"),
-                })
-                flags_path = Path(config.REPORT_DIR) / "dwm_flags.csv"
-                flags.to_csv(flags_path, index=False, encoding="utf-8-sig")
-                logger.info("周月线方向已导出：%d 只（周线多头 %d，月线空头 %d）",
-                            len(flags),
-                            int((flags["week_bull"] == True).sum()),   # noqa: E712
-                            int((flags["month_bull"] == False).sum()))  # noqa: E712
-        except Exception as exc:  # noqa: BLE001
-            logger.warning("导出周月线方向失败（不影响选股）：%s", exc)
-
         # ---- 3c) 评分（可选：--score；不加时行为与以前完全一致）----
         scorer = None
         score_info: dict | None = None
@@ -1217,8 +1200,7 @@ def cmd_publish(args: argparse.Namespace) -> int:
     src_csv = _latest_csv()
     if src_csv is not None and src_csv.is_file():
         _shutil.copyfile(src_csv, data_dir / "ranking.csv")
-    for name, dst in (("dwm_flags.csv", "dwm_flags.csv"),
-                      ("intraday_rank_latest.csv", "intraday.csv"),
+    for name, dst in (("intraday_rank_latest.csv", "intraday.csv"),
                       ("intraday_industry_latest.csv", "industry.csv")):
         f = Path(config.REPORT_DIR) / name
         if f.is_file():
@@ -1237,8 +1219,7 @@ def cmd_publish(args: argparse.Namespace) -> int:
 def cmd_scan(args: argparse.Namespace) -> int:
     """--scan：全市场盘中扫描 → 先排行业，再在强行业里给个股打分。"""
     from intraday.scan import (enrich_picks, format_table, industry_table,
-                               pick_union, save_scan, scan_market, score_market,
-                            apply_dwm_filter)
+                               pick_union, save_scan, scan_market, score_market)
 
     setup_logging(verbose=args.verbose, tag="scan")
     print(THIN)
@@ -1267,7 +1248,6 @@ def cmd_scan(args: argparse.Namespace) -> int:
         return 3
 
     scored = score_market(raw)
-    scored = apply_dwm_filter(scored)      # 月线空头剔除 + 周线多头加分
     ind = industry_table(scored, top=10)
     # 方案 B：行业优先 ∪ 全市场个股强度（两路并集，各带来源标记）
     picks = pick_union(scored)
