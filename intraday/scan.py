@@ -229,7 +229,7 @@ def _f(value, spec: str = ".2f") -> str:
 # --------------------------------------------------------------------------
 RANK_COLUMNS = (
     "rank", "industry", "industry_rank", "ts_code", "name", "score",
-    "pct_chg", "turnover_rate", "amount_wan", "daily_score", "tier",
+    "pct_chg", "change_amount", "turnover_rate", "amount_wan", "daily_score", "tier",
     "ma20_live", "dist_ma20_pct", "ma20_side",
     "vr_15m", "macd_15m", "kdj_15m", "divergence_15m", "golden_15m",
     "bar_time", "bar_close", "bar_pct",
@@ -446,6 +446,12 @@ def enrich_picks(picks: pd.DataFrame) -> pd.DataFrame:
                      ("bar_time", "bar_time"), ("bar_open", "bar_open"),
                      ("bar_close", "bar_close"), ("bar_pct", "bar_pct")):
         out[col] = out["ts_code"].astype(str).map(lambda c: (info.get(c) or {}).get(key))
+
+    # 涨跌额 = 现价 - 昨收（和日线榜的"涨跌"对齐）
+    if "price" in out.columns and "prev_close" in out.columns:
+        price = pd.to_numeric(out["price"], errors="coerce")
+        prev = pd.to_numeric(out["prev_close"], errors="coerce")
+        out["change_amount"] = (price - prev).round(2)
     return out
 
 
