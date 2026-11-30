@@ -536,6 +536,12 @@ INTRADAY_SCORE_WEIGHTS: dict[str, float] = {
 INTRADAY_H1_BULL_POINTS = 15.0
 INTRADAY_H1_BULL_ONLY = 7.5
 
+#: 候选池（方案 B：行业优先 + 全市场个股强度 取并集）
+INTRADAY_TOP_INDUSTRIES = 5      # 前几个强势行业
+INTRADAY_PER_INDUSTRY = 5        # 每个行业取几只
+INTRADAY_MARKET_TOP = 20         # 不看行业，全市场基础分前几只
+INTRADAY_MAX_PICKS = 40          # 并集后的上限（每只都要抓 15M+60M，40 只约 20 秒）
+
 # ==========================================================================
 # 14. 行业（板块）强度 —— 日线口径
 # ==========================================================================
