@@ -60,6 +60,7 @@ COLUMN_SPEC = {
         ("macd_side", "MACD"), ("kdj_side", "KDJ"),
         ("divergence_label", "背离"),
         ("industry", "行业"), ("industry_rank", "行业排名"),
+        ("res_daily_label", "日线"), ("res_weekly_label", "周线"), ("res_monthly_label", "月线"),
     ],
     "intraday": [
         # 与日线榜同构：名次/评分 → 代码/名称 → 涨幅/现价/涨跌 → 日内指标 → 行业 → 动量 → 背离/金叉
@@ -178,6 +179,7 @@ def collect() -> dict:
     ranking_path = _latest_scored_csv()
     ranking_cols, ranking_rows = _read_csv(ranking_path, limit=60)
     ranking_cols, ranking_rows = _with_sides(ranking_cols, ranking_rows)
+    ranking_cols, ranking_rows = _with_resonance(ranking_cols, ranking_rows)
     ranking_cols, ranking_rows = _select(ranking_cols, ranking_rows, "ranking")
     ranking_cols, ranking_rows = _sort_by_score(ranking_cols, ranking_rows)
     intraday_cols, intraday_rows = _read_csv(
@@ -265,6 +267,43 @@ def _with_sides(cols: list[str], rows: list[list[str]]) -> tuple[list[str], list
         except Exception:  # noqa: BLE001
             macd = kdjv = "-"
         new_rows.append(r + [macd, kdjv])
+    return new_cols, new_rows
+
+
+def _with_resonance(
+    cols: list[str], rows: list[list[str]]
+) -> tuple[list[str], list[list[str]]]:
+    """把 resonance_daily/weekly/monthly 三个布尔列派生成「多头/空头/—」标签列。
+
+    这三列在 125 列的原始 CSV 里是 True/False/NaN，直接显示会看不懂，
+    所以在这里统一翻译成中文，并区分"历史不足（—）"和"明确空头"。
+    """
+    if not cols:
+        return cols, rows
+    idx = {c: i for i, c in enumerate(cols)}
+    keys = (
+        ("resonance_daily", "res_daily_label"),
+        ("resonance_weekly", "res_weekly_label"),
+        ("resonance_monthly", "res_monthly_label"),
+    )
+    if not any(src in idx for src, _ in keys):
+        return cols, rows
+
+    def label(value: str) -> str:
+        s = str(value).strip().lower()
+        if s in ("true", "1", "1.0"):
+            return "多头"
+        if s in ("false", "0", "0.0"):
+            return "空头"
+        return "—"
+
+    new_cols = list(cols) + [dst for _, dst in keys]
+    new_rows = []
+    for row in rows:
+        r = list(row)
+        for src, _ in keys:
+            r.append(label(row[idx[src]]) if src in idx else "—")
+        new_rows.append(r)
     return new_cols, new_rows
 
 
