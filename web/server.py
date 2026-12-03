@@ -57,10 +57,9 @@ COLUMN_SPEC = {
         ("ts_code", "代码"), ("name", "名称"),
         ("pct_chg", "涨幅"), ("close", "现价"), ("change", "涨跌"),
         ("turnover", "换手率"), ("volume_ratio_5", "量比"),
-        ("industry", "行业"),
         ("macd_side", "MACD"), ("kdj_side", "KDJ"),
         ("divergence_label", "背离"),
-        ("industry_rank", "行业排名"),
+        ("industry", "行业"), ("industry_rank", "行业排名"),
     ],
     "intraday": [
         # 与日线榜同构：名次/评分 → 代码/名称 → 涨幅/现价/涨跌 → 日内指标 → 行业 → 动量 → 背离/金叉
@@ -68,9 +67,10 @@ COLUMN_SPEC = {
         ("pct_chg", "涨幅"), ("price", "现价"), ("change_amount", "涨跌"),
         ("bar_pct", "15分%"), ("bar_close", "K线收"),
         ("dist_ma20_pct", "距MA20"), ("vr_15m", "量比"),
-        ("industry", "行业"),
         ("macd_15m", "MACD"), ("kdj_15m", "KDJ"),
-        ("divergence_15m", "背离"), ("golden_15m", "金叉"),
+        ("divergence_15m", "背离"),
+        ("industry", "行业"),
+        ("golden_15m", "金叉"),
         ("dir_60m", "1H方向"), ("divergence_60m", "1H背离"),
         ("week_label", "周线"), ("month_label", "月线"), ("bucket", "来源"),
     ],
@@ -289,13 +289,13 @@ section{margin:18px 20px;background:var(--card);border:1px solid var(--line);
         border-radius:8px;overflow:hidden}
 h2{font-size:13px;margin:0;padding:10px 14px;border-bottom:1px solid var(--line);
    color:var(--gold);font-weight:600;letter-spacing:.5px}
-table{width:100%;border-collapse:collapse;font-size:12px}
-th,td{padding:6px 10px;text-align:right;white-space:nowrap;
-      border-bottom:1px solid rgba(35,48,64,.5)}
+table{width:100%;border-collapse:collapse;font-size:11.5px}
+th,td{padding:3px 6px;text-align:right;white-space:nowrap;line-height:1.25;
+      border-bottom:1px solid rgba(35,48,64,.35)}
 th{position:sticky;top:0;background:#1b242d;color:var(--dim);font-weight:500;
    text-align:right;z-index:1}
 th:nth-child(-n+5),td:nth-child(-n+5){text-align:left}
-th.c-ind,td.c-ind{width:76px;max-width:76px;padding-left:6px;padding-right:4px;text-align:left}
+th.c-ind,td.c-ind{width:76px;max-width:76px;padding-left:4px;padding-right:3px;text-align:left}
 .ind{max-width:66px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 tbody tr:hover{background:rgba(35,48,64,.45)}
 td.up{color:var(--up)}
