@@ -370,10 +370,10 @@ def render_index() -> str:
   <span class="meta">生成于 {data['generated_at']}（北京时间）· 每 {REFRESH_SECONDS} 秒自动刷新</span>
 </header>
 
-<section><h2>日线榜（每日收盘选股）{('· ' + data['ranking']['file']) if data['ranking']['file'] else ''}</h2>
+<section><h2>日线榜（每日收盘 · 日/周/月共振）{('· ' + data['ranking']['file']) if data['ranking']['file'] else ''}</h2>
 {_table(data['ranking']['columns'], data['ranking']['rows'])}</section>
 
-<section><h2>盘中榜（行业优先 · 15 分钟）</h2>
+<section><h2>盘中榜（每 15 分钟刷新 · 15分/1H/周/月 多周期评分）</h2>
 {_table(data['intraday']['columns'], data['intraday']['rows'], limit=40)}</section>
 
 <section><h2>行业强度</h2>
