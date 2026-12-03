@@ -592,6 +592,11 @@ def enrich_picks(picks: pd.DataFrame) -> pd.DataFrame:
     pts = pts.mask(bull, float(config.INTRADAY_H1_BULL_ONLY))
     pts = pts.mask(bull & golden, h1)          # 顺势 + 回调金叉 = 满分
     out["score_h1"] = pts.round(1)
+
+    # 60 分钟抓不到时不要留空（看起来像坏了），统一显示 —
+    for col in ("dir_60m", "divergence_60m"):
+        if col in out.columns:
+            out[col] = out[col].where(out[col].notna(), "—").replace("", "—")
     base = pd.to_numeric(out.get("score_base", out["score"]), errors="coerce").fillna(0.0)
     out["score"] = (base + pts).round(1)
 
