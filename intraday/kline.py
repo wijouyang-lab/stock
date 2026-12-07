@@ -285,6 +285,10 @@ def resample_60m(df15: pd.DataFrame) -> pd.DataFrame:
             return f"{dt:%Y-%m-%d} 14:00"
         return f"{dt:%Y-%m-%d} 15:00"
 
+    for col in ("open", "high", "low", "close", "vol", "amount"):
+        if col not in work.columns:
+            work[col] = 0.0
+        work[col] = pd.to_numeric(work[col], errors="coerce")
     work["__bucket"] = work["dt"].map(bucket)
     agg = (
         work.groupby("__bucket", sort=True)
@@ -347,7 +351,12 @@ def enrich(codes: list[str], limit: int = 200) -> dict[str, dict]:
             bars15 = fetch_15min(code, limit=limit)
             info = indicators_15m(bars15)
             # 60 分钟由 15 分钟本地合成（不再单独请求，避免 klt=60 的不稳定）
-            info.update(indicators_60m(resample_60m(bars15)))
+            bars60 = resample_60m(bars15)
+            info60 = indicators_60m(bars60)
+            if not info60 and len(out) <= 2:
+                logger.warning("60分钟合成失败：15m=%d 根 → 60m=%d 根（%s）",
+                               len(bars15), len(bars60), code)
+            info.update(info60)
         except Exception as exc:  # noqa: BLE001
             logger.debug("分钟K线失败 %s：%s", code, exc)
         if info:
