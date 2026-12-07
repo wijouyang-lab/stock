@@ -49,7 +49,7 @@ import re
 import sys
 import tempfile
 import time
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 # --------------------------------------------------------------------------
@@ -60,6 +60,9 @@ if str(BASE_DIR) not in sys.path:
     sys.path.insert(0, str(BASE_DIR))
 
 import config  # noqa: E402
+
+#: GitHub runner 是 UTC；打印/落盘的时间一律用北京时间
+TZ_CN = timezone(timedelta(hours=8))
 
 # 打包成 exe 后 __file__ 指向临时解包目录，以 config 解析出的目录为准
 BASE_DIR = config.BASE_DIR
@@ -1244,7 +1247,7 @@ def cmd_scan(args: argparse.Namespace) -> int:
 
     setup_logging(verbose=args.verbose, tag="scan")
     print(THIN)
-    print(f"全市场盘中扫描 | {datetime.now():%Y-%m-%d %H:%M:%S}")
+    print(f"全市场盘中扫描 | {datetime.now(TZ_CN):%Y-%m-%d %H:%M:%S}")
     print(THIN)
 
     # 非交易时段没有实时报价，扫了也是空的——直接跳过（退出码 0，别让工作流报红）
