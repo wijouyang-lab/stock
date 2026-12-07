@@ -25,7 +25,10 @@ from __future__ import annotations
 
 import logging
 import time
-from datetime import date, datetime, time as dtime, timedelta
+from datetime import date, datetime, time as dtime, timedelta, timezone
+
+#: GitHub runner 是 UTC，所有"现在几点"必须换算成北京时间，否则交易时段判断全错
+TZ_CN = timezone(timedelta(hours=8))
 from pathlib import Path
 from typing import Any, Sequence
 
@@ -80,7 +83,8 @@ def bar_times() -> list[dtime]:
 
 def next_bar_time(now: datetime | None = None) -> datetime | None:
     """下一条 15 分钟 K 线的收盘时刻（跳过周末；没有则返回 None）。"""
-    now = now or datetime.now()
+    now = (datetime.now(TZ_CN) if now is None
+           else (now.astimezone(TZ_CN) if now.tzinfo is not None else now))
     times = bar_times()
     for offset in range(0, 8):                  # 最多往后找一周
         day = now.date() + timedelta(days=offset)
@@ -98,14 +102,16 @@ def next_bar_text(now: datetime | None = None) -> str:
     nxt = next_bar_time(now)
     if nxt is None:
         return "无"
-    now = now or datetime.now()
+    now = (datetime.now(TZ_CN) if now is None
+           else (now.astimezone(TZ_CN) if now.tzinfo is not None else now))
     tag = "" if nxt.date() == now.date() else "（非今日）"
     return f"{nxt:%Y-%m-%d %H:%M}{tag}"
 
 
 def in_session(now: datetime | None = None) -> bool:
     """是否处于盯梢时段（默认 09:30~11:30 / 13:00~15:00）。"""
-    now = now or datetime.now()
+    now = (datetime.now(TZ_CN) if now is None
+           else (now.astimezone(TZ_CN) if now.tzinfo is not None else now))
     if now.weekday() >= 5:          # 周末
         return False
     t = now.time()
@@ -114,7 +120,8 @@ def in_session(now: datetime | None = None) -> bool:
 
 def next_session_hint(now: datetime | None = None) -> str:
     """给一个"下次什么时候盯"的提示。"""
-    now = now or datetime.now()
+    now = (datetime.now(TZ_CN) if now is None
+           else (now.astimezone(TZ_CN) if now.tzinfo is not None else now))
     t = now.time()
     for start, end in sessions():
         if t < start:
@@ -142,7 +149,7 @@ def write_latest_quotes(watchlist: Watchlist, qmap: dict[str, Quote]) -> Path | 
     分开存，界面才有肉眼可见的变化。
     """
     rows = []
-    now_text = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    now_text = datetime.now(TZ_CN).strftime("%Y-%m-%d %H:%M:%S")
     for item in watchlist.items:
         q = qmap.get(item.ts_code)
         if q is None:
@@ -263,7 +270,7 @@ def run_cycle(
         print(THIN)
         stamp = max((q.stamp for q in quotes if q.stamp), default=None)
         print(
-            f"盘中盯梢 {datetime.now():%Y-%m-%d %H:%M:%S} | 名单 {len(wl.items)} 只"
+            f"盘中盯梢 {datetime.now(TZ_CN):%Y-%m-%d %H:%M:%S} | 名单 {len(wl.items)} 只"
             f" | 行情时间 {stamp.strftime('%H:%M:%S') if stamp else '未知'}"
             f" | 扫描日 {wl.scan_date or '-'}"
         )
@@ -316,7 +323,7 @@ def run_loop(
     interval = int(interval or config.INTRADAY_INTERVAL_SECONDS)
     rounds = 0
     while True:
-        now = datetime.now()
+        now = datetime.now(TZ_CN)
         if not force and not in_session(now):
             if rounds == 0:
                 print(f"[跳过] 当前 {now:%H:%M} 不在盯梢时段"
@@ -330,7 +337,7 @@ def run_loop(
         if not res["ok"]:
             logger.warning("第 %d 轮失败：%s", rounds, res["error"])
 
-        now = datetime.now()
+        now = datetime.now(TZ_CN)
         if not force and not in_session(now):
             print(f"[收工] {now:%H:%M} 已离开盯梢时段，共 {rounds} 轮")
             return 0
@@ -352,7 +359,7 @@ def cmd_watch(
         return 0
 
     if not allow_outside_session and not in_session():
-        print(f"[跳过] 当前 {datetime.now():%H:%M} 不在盯梢时段"
+        print(f"[跳过] 当前 {datetime.now(TZ_CN):%H:%M} 不在盯梢时段"
               f"（{sessions_text()}）。{next_session_hint()}")
         print("       想强制跑一次可加 --allow-outside-session")
         return 0
