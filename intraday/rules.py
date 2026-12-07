@@ -24,12 +24,15 @@ intraday.rules — 盘中告警规则（全部是确定性阈值判断，零模�
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 import config
 from intraday.quotes import Quote
 from intraday.watchlist import WatchItem
+
+#: GitHub runner 是 UTC；告警时间按北京时间记录
+TZ_CN = timezone(timedelta(hours=8))
 
 #: 规则中文名（打印/CSV 用）
 RULE_LABELS: dict[str, str] = {
@@ -64,7 +67,7 @@ class Alert:
 
     def __post_init__(self) -> None:
         if not self.fired_at:
-            self.fired_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            self.fired_at = datetime.now(TZ_CN).strftime("%Y-%m-%d %H:%M:%S")
 
     @property
     def label(self) -> str:
