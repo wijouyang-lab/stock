@@ -155,7 +155,8 @@ def fetch_15min(ts_code: str, limit: int = 120, timeout: int = 8,
     最后一根若仍在形成中（结束时间 > 现在）会被丢掉。
     """
     rows = []
-    now = datetime.now(TZ_CN)
+    # K 线时间戳是 naive 的北京时间，比较时 now 也必须 naive，否则抛 TypeError
+    now = datetime.now(TZ_CN).replace(tzinfo=None)
 
     klines = _fetch_raw(ts_code, limit, timeout, klt=klt)
     if not klines:
