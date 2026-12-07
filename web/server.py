@@ -329,12 +329,12 @@ section{margin:6px 8px;background:var(--card);border:1px solid var(--line);
 h2{font-size:12px;margin:0;padding:3px 9px;border-bottom:1px solid var(--line);
    color:var(--gold);font-weight:600;letter-spacing:.5px}
 table{width:auto;border-collapse:collapse;font-size:11px}
-th,td{padding:1px 3px;text-align:right;white-space:nowrap;line-height:1.12;
+th,td{padding:1px 6px;text-align:right;white-space:nowrap;line-height:1.12;
       border-bottom:1px solid rgba(35,48,64,.28)}
 th{position:sticky;top:0;background:#1b242d;color:var(--dim);font-weight:500;
    text-align:right;z-index:1}
 th:nth-child(-n+5),td:nth-child(-n+5){text-align:left}
-th.c-ind,td.c-ind{width:68px;max-width:68px;padding-left:2px;padding-right:2px;text-align:left}
+th.c-ind,td.c-ind{width:70px;max-width:70px;padding-left:5px;padding-right:4px;text-align:left}
 .ind{max-width:62px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 tbody tr:hover{background:rgba(35,48,64,.45)}
 td.up{color:var(--up)}
