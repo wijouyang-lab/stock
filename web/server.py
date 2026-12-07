@@ -329,13 +329,13 @@ section{margin:18px 20px;background:var(--card);border:1px solid var(--line);
 h2{font-size:13px;margin:0;padding:10px 14px;border-bottom:1px solid var(--line);
    color:var(--gold);font-weight:600;letter-spacing:.5px}
 table{width:100%;border-collapse:collapse;font-size:11.5px}
-th,td{padding:3px 6px;text-align:right;white-space:nowrap;line-height:1.25;
-      border-bottom:1px solid rgba(35,48,64,.35)}
+th,td{padding:2px 4px;text-align:right;white-space:nowrap;line-height:1.18;
+      border-bottom:1px solid rgba(35,48,64,.3)}
 th{position:sticky;top:0;background:#1b242d;color:var(--dim);font-weight:500;
    text-align:right;z-index:1}
 th:nth-child(-n+5),td:nth-child(-n+5){text-align:left}
-th.c-ind,td.c-ind{width:76px;max-width:76px;padding-left:4px;padding-right:3px;text-align:left}
-.ind{max-width:66px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+th.c-ind,td.c-ind{width:72px;max-width:72px;padding-left:3px;padding-right:2px;text-align:left}
+.ind{max-width:64px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 tbody tr:hover{background:rgba(35,48,64,.45)}
 td.up{color:var(--up)}
 td.down{color:var(--down)}
