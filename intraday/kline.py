@@ -258,6 +258,44 @@ def indicators_15m(df: pd.DataFrame) -> dict:
     return info
 
 
+def resample_60m(df15: pd.DataFrame) -> pd.DataFrame:
+    """把 15 分钟 K 线合成为 60 分钟 K 线（A 股口径，一天 4 根）。
+
+    为什么本地合成而不是再抓一次：
+      东财的 klt=60 接口不稳定（实测 33 只里只能拿到 1~28 只），
+      而 klt=15 基本 100% 成功；4 根 15 分钟线合并就是 1 根 60 分钟线，
+      省掉 33 次请求，也避免被限流。
+
+    桶边界（按 A 股交易时段）：
+        09:45~10:30 -> 10:30      10:45~11:30 -> 11:30
+        13:15~14:00 -> 14:00      14:15~15:00 -> 15:00
+    """
+    if df15 is None or df15.empty or "dt" not in df15.columns:
+        return pd.DataFrame()
+    work = df15.copy()
+
+    def bucket(dt) -> str:
+        t = dt.hour * 60 + dt.minute
+        if t <= 10 * 60 + 30:
+            return f"{dt:%Y-%m-%d} 10:30"
+        if t <= 11 * 60 + 30:
+            return f"{dt:%Y-%m-%d} 11:30"
+        if t <= 14 * 60:
+            return f"{dt:%Y-%m-%d} 14:00"
+        return f"{dt:%Y-%m-%d} 15:00"
+
+    work["__bucket"] = work["dt"].map(bucket)
+    agg = (
+        work.groupby("__bucket", sort=True)
+        .agg(dt=("dt", "max"), open=("open", "first"), high=("high", "max"),
+             low=("low", "min"), close=("close", "last"),
+             vol=("vol", "sum"), amount=("amount", "sum"))
+        .reset_index(drop=True)
+    )
+    agg["dt"] = pd.to_datetime(agg["dt"])
+    return agg.sort_values("dt").reset_index(drop=True)
+
+
 def fetch_60min(ts_code: str, limit: int = 120, timeout: int = 8) -> pd.DataFrame:
     """抓 60 分钟 K 线（东财同一接口，klt=60）。
 
@@ -298,20 +336,19 @@ def indicators_60m(df: pd.DataFrame) -> dict:
     }
 
 
-def enrich(codes: list[str], limit: int = 120) -> dict[str, dict]:
+def enrich(codes: list[str], limit: int = 200) -> dict[str, dict]:
     """批量抓 15 分钟 K 线并算指标（失败的单只跳过，不影响整体）。"""
     out: dict[str, dict] = {}
     failed: list[str] = []
     for i, code in enumerate(codes):
         info: dict = {}
         try:
-            info = indicators_15m(fetch_15min(code, limit=limit))
+            bars15 = fetch_15min(code, limit=limit)
+            info = indicators_15m(bars15)
+            # 60 分钟由 15 分钟本地合成（不再单独请求，避免 klt=60 的不稳定）
+            info.update(indicators_60m(resample_60m(bars15)))
         except Exception as exc:  # noqa: BLE001
-            logger.debug("15分钟K线失败 %s：%s", code, exc)
-        try:
-            info.update(indicators_60m(fetch_60min(code, limit=limit)))
-        except Exception as exc:  # noqa: BLE001
-            logger.debug("60分钟K线失败 %s：%s", code, exc)
+            logger.debug("分钟K线失败 %s：%s", code, exc)
         if info:
             out[code] = info
         else:
@@ -328,4 +365,5 @@ def enrich(codes: list[str], limit: int = 120) -> dict[str, dict]:
     return out
 
 
-__all__ = ["to_secid", "fetch_15min", "indicators_15m", "enrich", "CACHE_TTL"]
+__all__ = ["to_secid", "fetch_15min", "fetch_60min", "resample_60m",
+           "indicators_15m", "indicators_60m", "enrich", "CACHE_TTL"]
