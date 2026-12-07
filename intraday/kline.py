@@ -26,7 +26,7 @@ import json
 import logging
 import time
 import urllib.request
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pandas as pd
@@ -34,6 +34,10 @@ import pandas as pd
 import config
 
 logger = logging.getLogger(__name__)
+
+#: GitHub runner 是 UTC；K 线时间戳/日期一律按北京时间处理，
+#: 否则"未收盘 K 线"过滤会把当天所有 bar 当成未来数据丢掉
+TZ_CN = timezone(timedelta(hours=8))
 
 _URL = (
     "http://push2his.eastmoney.com/api/qt/stock/kline/get?"
@@ -151,7 +155,7 @@ def fetch_15min(ts_code: str, limit: int = 120, timeout: int = 8,
     最后一根若仍在形成中（结束时间 > 现在）会被丢掉。
     """
     rows = []
-    now = datetime.now()
+    now = datetime.now(TZ_CN)
 
     klines = _fetch_raw(ts_code, limit, timeout, klt=klt)
     if not klines:
