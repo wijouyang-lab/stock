@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import json
 import logging
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pandas as pd
@@ -23,6 +23,10 @@ import config
 from intraday.quotes import fetch_quotes
 
 logger = logging.getLogger(__name__)
+
+#: 否则"未收盘 K 线"过滤会把当天所有 bar 当成未来数据丢掉
+TZ_CN = timezone(timedelta(hours=8))
+
 
 #: 行业映射的进程内缓存（一次扫描只读一次）
 _INDUSTRY_CACHE: dict[str, str] | None = None
@@ -169,7 +173,7 @@ def scan_market_em(pages_top: int = 3, pages_bottom: int = 1, timeout: int = 15)
                 # f18 = 昨收，用来算「涨跌」额
                 "prev_close": (float(x["f18"]) if isinstance(x.get("f18"), (int, float))
                                and float(x["f18"]) > 0 else None),
-                "quote_time": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                "quote_time": datetime.now(TZ_CN).strftime("%Y-%m-%d %H:%M:%S"),
             })
         if len(diff) < 100:
             continue
@@ -195,7 +199,7 @@ def save_scan(df: pd.DataFrame, name: str = "") -> Path | None:
     """落盘到 output/reports/intraday_scan_YYYYMMDD_HHMMSS.csv（可指定 latest 名称）。"""
     if df is None or df.empty:
         return None
-    path = Path(config.REPORT_DIR) / f"intraday_scan_{datetime.now():%Y%m%d_%H%M%S}.csv"
+    path = Path(config.REPORT_DIR) / f"intraday_scan_{datetime.now(TZ_CN):%Y%m%d_%H%M%S}.csv"
     path.parent.mkdir(parents=True, exist_ok=True)
     df.to_csv(path, index=False, encoding="utf-8-sig")
     latest = Path(config.REPORT_DIR) / (name or "intraday_scan_latest.csv")
