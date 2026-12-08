@@ -230,8 +230,13 @@ def collect() -> dict:
     intraday_path = pub_intra if use_published else local_intra
     intraday_cols, intraday_rows = _read_csv(intraday_path, limit=40)
     intraday_cols, intraday_rows = _select(intraday_cols, intraday_rows, "intraday")
-    industry_path = (data_dir / "industry.csv") if use_published \
-        else (Path(config.REPORT_DIR) / "intraday_industry_latest.csv")
+    local_ind = Path(config.REPORT_DIR) / "intraday_industry_latest.csv"
+    pub_ind = data_dir / "industry.csv"
+    qi, qpi = _csv_quote_time(local_ind), _csv_quote_time(pub_ind)
+    if qi and qpi:
+        industry_path = pub_ind if qpi > qi else local_ind
+    else:
+        industry_path = _newest_source(local_ind, pub_ind)
     industry_cols, industry_rows = _read_csv(industry_path, limit=12)
     industry_cols, industry_rows = _select(industry_cols, industry_rows, "industry")
 
