@@ -1231,7 +1231,11 @@ def cmd_publish(args: argparse.Namespace) -> int:
             continue
         # 只用"更新"的数据覆盖发布副本：rank 运行恢复的是昨天的缓存，
         # 盲目覆盖会把今天 15:00 的盘中榜倒退回昨天的
-        if target.is_file() and src.stat().st_mtime < target.stat().st_mtime:
+        if target.is_file() and name.startswith("intraday"):
+            from web.server import _csv_quote_time as _qt
+            if _qt(src) <= _qt(target):
+                continue
+        elif target.is_file() and src.stat().st_mtime < target.stat().st_mtime:
             continue
         _shutil.copyfile(src, target)
 
