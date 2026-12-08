@@ -1233,7 +1233,11 @@ def cmd_publish(args: argparse.Namespace) -> int:
         # 盲目覆盖会把今天 15:00 的盘中榜倒退回昨天的
         if target.is_file() and name.startswith("intraday"):
             from web.server import _csv_quote_time as _qt
-            if _qt(src) <= _qt(target):
+            qs, qt = _qt(src), _qt(target)
+            if qs and qt:
+                if qs <= qt:
+                    continue
+            elif src.stat().st_mtime < target.stat().st_mtime:
                 continue
         elif target.is_file() and src.stat().st_mtime < target.stat().st_mtime:
             continue
@@ -1324,6 +1328,8 @@ def cmd_scan(args: argparse.Namespace) -> int:
               f"{r.pct_chg:>+8.2f}{_n(vr15, '{:>6.2f}')}{macd15:>5}{kdj15:>5}")
 
     pick_path = save_scan(picks, name="intraday_rank_latest.csv")
+    if not ind.empty:
+        ind["quote_time"] = datetime.now(TZ_CN).strftime("%Y-%m-%d %H:%M:%S")
     save_scan(ind, name="intraday_industry_latest.csv")
     print(THIN)
     print(f"扫描 {len(scored)} 只 | 入选 {len(picks)} 只 | 耗时 {time.time() - t0:.0f}s")
