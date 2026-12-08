@@ -1225,9 +1225,15 @@ def cmd_publish(args: argparse.Namespace) -> int:
     for name, dst in (("dwm_flags.csv", "dwm_flags.csv"),
                       ("intraday_rank_latest.csv", "intraday.csv"),
                       ("intraday_industry_latest.csv", "industry.csv")):
-        f = Path(config.REPORT_DIR) / name
-        if f.is_file():
-            _shutil.copyfile(f, data_dir / dst)
+        src = Path(config.REPORT_DIR) / name
+        target = data_dir / dst
+        if not src.is_file():
+            continue
+        # 只用"更新"的数据覆盖发布副本：rank 运行恢复的是昨天的缓存，
+        # 盲目覆盖会把今天 15:00 的盘中榜倒退回昨天的
+        if target.is_file() and src.stat().st_mtime < target.stat().st_mtime:
+            continue
+        _shutil.copyfile(src, target)
 
     counts = {k: len((data.get(k) or {}).get("rows") or [])
               for k in ("ranking", "intraday", "industry", "alerts")}
