@@ -146,6 +146,28 @@ def _latest_scored_csv() -> Path | None:
     return None
 
 
+def _csv_quote_time(path: Path | None) -> str:
+    """读盘中 CSV 里最大的 quote_time（"2026-12-08 15:00:00"），用作数据新旧判据。
+
+    为什么不用文件 mtime：GitHub runner 上 ``output/reports`` 来自 Release 缓存，
+    tar 解包会把 mtime 重置成本次解压时间，看起来"很新"，其实是上周的数据。
+    CSV 里自带的时间戳才是真实的数据时刻。
+    """
+    if path is None or not path.is_file():
+        return ""
+    try:
+        import csv as _csv
+
+        with path.open(encoding="utf-8-sig", newline="") as fh:
+            reader = _csv.DictReader(fh)
+            if "quote_time" not in (reader.fieldnames or []):
+                return ""
+            values = [row.get("quote_time") or "" for row in reader]
+    except Exception:  # noqa: BLE001
+        return ""
+    return max(values) if values else ""
+
+
 def _newest_source(local: Path | None, published: Path) -> Path | None:
     """本地与"已发布副本"都在时，取 mtime 更新的那个。
 
@@ -200,13 +222,16 @@ def collect() -> dict:
     ranking_cols, ranking_rows = _with_resonance(ranking_cols, ranking_rows)
     ranking_cols, ranking_rows = _select(ranking_cols, ranking_rows, "ranking")
     ranking_cols, ranking_rows = _sort_by_score(ranking_cols, ranking_rows)
+    # 盘中榜/行业强度：以 CSV 内的 quote_time 为准选较新的一份
     data_dir = Path(config.BASE_DIR) / "docs" / "data"
-    intraday_path = _newest_source(
-        Path(config.REPORT_DIR) / "intraday_rank_latest.csv", data_dir / "intraday.csv")
+    local_intra = Path(config.REPORT_DIR) / "intraday_rank_latest.csv"
+    pub_intra = data_dir / "intraday.csv"
+    use_published = _csv_quote_time(pub_intra) > _csv_quote_time(local_intra)
+    intraday_path = pub_intra if use_published else local_intra
     intraday_cols, intraday_rows = _read_csv(intraday_path, limit=40)
     intraday_cols, intraday_rows = _select(intraday_cols, intraday_rows, "intraday")
-    industry_path = _newest_source(
-        Path(config.REPORT_DIR) / "intraday_industry_latest.csv", data_dir / "industry.csv")
+    industry_path = (data_dir / "industry.csv") if use_published \
+        else (Path(config.REPORT_DIR) / "intraday_industry_latest.csv")
     industry_cols, industry_rows = _read_csv(industry_path, limit=12)
     industry_cols, industry_rows = _select(industry_cols, industry_rows, "industry")
 
