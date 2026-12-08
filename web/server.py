@@ -146,6 +146,23 @@ def _latest_scored_csv() -> Path | None:
     return None
 
 
+def _newest_source(local: Path | None, published: Path) -> Path | None:
+    """本地与"已发布副本"都在时，取 mtime 更新的那个。
+
+    为什么需要：GitHub runner 上 ``output/reports`` 是从 Release 缓存恢复的，
+    那是"上一次 rank 运行"保存的（可能是昨天的）。而 ``docs/data/`` 里的副本
+    是每次发布时提交进仓库的（今天的）。直接读本地会把页面倒退回旧数据 ——
+    尤其收盘选股那一次：它不产出盘中榜，却会用昨天的盘中 CSV 重新发布一遍。
+    """
+    local_ok = local is not None and local.is_file()
+    pub_ok = published.is_file()
+    if local_ok and pub_ok:
+        return local if local.stat().st_mtime >= published.stat().st_mtime else published
+    if local_ok:
+        return local
+    return published if pub_ok else None
+
+
 def _published_json(key: str) -> tuple[list[str], list[list[str]], dict]:
     """读上次发布到 docs/api/ 的 JSON（列名已是中文，可直接复用）。"""
     path = Path(config.BASE_DIR) / "docs" / "api" / f"{key}.json"
@@ -176,17 +193,21 @@ def _read_csv(path: Path | None, limit: int = 60) -> tuple[list[str], list[list[
 
 def collect() -> dict:
     """汇总页面需要的全部数据。"""
-    ranking_path = _latest_scored_csv()
+    ranking_path = _newest_source(
+        _latest_scored_csv(), Path(config.BASE_DIR) / "docs" / "data" / "ranking.csv")
     ranking_cols, ranking_rows = _read_csv(ranking_path, limit=60)
     ranking_cols, ranking_rows = _with_sides(ranking_cols, ranking_rows)
     ranking_cols, ranking_rows = _with_resonance(ranking_cols, ranking_rows)
     ranking_cols, ranking_rows = _select(ranking_cols, ranking_rows, "ranking")
     ranking_cols, ranking_rows = _sort_by_score(ranking_cols, ranking_rows)
-    intraday_cols, intraday_rows = _read_csv(
-        Path(config.REPORT_DIR) / "intraday_rank_latest.csv", limit=40)
+    data_dir = Path(config.BASE_DIR) / "docs" / "data"
+    intraday_path = _newest_source(
+        Path(config.REPORT_DIR) / "intraday_rank_latest.csv", data_dir / "intraday.csv")
+    intraday_cols, intraday_rows = _read_csv(intraday_path, limit=40)
     intraday_cols, intraday_rows = _select(intraday_cols, intraday_rows, "intraday")
-    industry_cols, industry_rows = _read_csv(
-        Path(config.REPORT_DIR) / "intraday_industry_latest.csv", limit=12)
+    industry_path = _newest_source(
+        Path(config.REPORT_DIR) / "intraday_industry_latest.csv", data_dir / "industry.csv")
+    industry_cols, industry_rows = _read_csv(industry_path, limit=12)
     industry_cols, industry_rows = _select(industry_cols, industry_rows, "industry")
 
     alerts_path = Path(config.ALERT_DIR) / f"intraday_{datetime.now(TZ_CN):%Y%m%d}.csv"
@@ -200,7 +221,6 @@ def collect() -> dict:
                 ranking_path.stat().st_mtime, TZ_CN).isoformat(timespec="seconds")
         except Exception:  # noqa: BLE001
             pass
-    intraday_path = Path(config.REPORT_DIR) / "intraday_rank_latest.csv"
     intraday_ts = ""
     if intraday_path.is_file():
         try:
