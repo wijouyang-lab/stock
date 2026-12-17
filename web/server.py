@@ -378,14 +378,6 @@ section{margin:6px 8px;background:var(--card);border:1px solid var(--line);
         border-radius:8px;overflow:hidden}
 h2{font-size:12px;margin:0;padding:3px 9px;border-bottom:1px solid var(--line);
    color:var(--gold);font-weight:600;letter-spacing:.5px}
-summary{font-size:12px;padding:3px 9px;color:var(--gold);font-weight:600;
-        letter-spacing:.5px;cursor:pointer;user-select:none;list-style:none;
-        border-bottom:1px solid var(--line)}
-summary::-webkit-details-marker{display:none}
-summary::before{content:"▸ ";color:var(--dim)}
-details[open] summary::before{content:"▾ "}
-summary .hint{font-size:11px;color:var(--dim);font-weight:400;margin-left:10px}
-details[open] summary .hint{display:none}
 table{width:auto;border-collapse:collapse;font-size:11px}
 th,td{padding:1px 6px;text-align:right;white-space:nowrap;line-height:1.12;
       border-bottom:1px solid rgba(35,48,64,.28)}
@@ -467,14 +459,14 @@ def render_index() -> str:
   <span class="meta">生成于 {data['generated_at']}（北京时间）· 每 {REFRESH_SECONDS} 秒自动刷新</span>
 </header>
 
-<section><details><summary>日线榜（每日收盘 · 日/周/月共振）{('· ' + data['ranking']['file']) if data['ranking']['file'] else ''}<span class="hint">点击展开</span></summary>
-{_table(data['ranking']['columns'], data['ranking']['rows'])}</details></section>
+<section><h2>日线榜（每日收盘 · 日/周/月共振）{('· ' + data['ranking']['file']) if data['ranking']['file'] else ''}</h2>
+{_table(data['ranking']['columns'], data['ranking']['rows'], limit=15)}</section>
 
-<section><details><summary>盘中榜（每 15 分钟刷新 · 15分/1H/周/月 多周期评分）<span class="hint">点击展开</span></summary>
-{_table(data['intraday']['columns'], data['intraday']['rows'], limit=40)}</details></section>
+<section><h2>盘中榜（每 15 分钟刷新 · 15分/1H/周/月 多周期评分）</h2>
+{_table(data['intraday']['columns'], data['intraday']['rows'], limit=15)}</section>
 
-<section><details><summary>行业强度<span class="hint">点击展开</span></summary>
-{_table(data['industry']['columns'], data['industry']['rows'], limit=12)}</details></section>
+<section><h2>行业强度</h2>
+{_table(data['industry']['columns'], data['industry']['rows'], limit=12)}</section>
 
 <section><h2>今日盘中告警</h2>
 {_table(data['alerts']['columns'], data['alerts']['rows'], limit=80)}</section>
@@ -520,19 +512,6 @@ _HEALTH_JS = """
   render();
   setInterval(render, 60000);
 
-  // 折叠区块的展开状态跨自动刷新保持（60 秒刷新一次，不然刚展开就被收起）
-  try {
-    var boxes = document.querySelectorAll("details");
-    for (var bi = 0; bi < boxes.length; bi++) {
-      (function (box, idx) {
-        var key = "det-" + idx;
-        if (sessionStorage.getItem(key) === "1") box.open = true;
-        box.addEventListener("toggle", function () {
-          sessionStorage.setItem(key, box.open ? "1" : "0");
-        });
-      })(boxes[bi], bi);
-    }
-  } catch (e) {}
 
   // ---------------- 更新倒计时（客户端计算，静态页也准） ----------------
   var cd = document.getElementById("countdown");
