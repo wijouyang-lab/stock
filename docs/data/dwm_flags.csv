@@ -1,4 +1,5 @@
 ﻿ts_code,week_bull,month_bull
+301718.SZ,False,False
 301569.SZ,False,False
 301660.SZ,False,False
 001246.SZ,False,False
@@ -1213,7 +1214,6 @@
 603162.SH,False,True
 603161.SH,False,False
 603160.SH,True,False
-603159.SH,False,False
 603158.SH,False,False
 603156.SH,False,True
 603155.SH,False,False
@@ -2648,7 +2648,6 @@
 301077.SZ,False,False
 301076.SZ,True,False
 301075.SZ,False,False
-301073.SZ,True,False
 301072.SZ,False,True
 301071.SZ,False,True
 301070.SZ,False,False
