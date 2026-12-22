@@ -1057,7 +1057,6 @@
 603366.SH,True,False
 603365.SH,True,False
 603363.SH,False,False
-603360.SH,True,False
 603358.SH,False,False
 603357.SH,True,False
 603356.SH,False,False
@@ -1214,6 +1213,7 @@
 603162.SH,False,True
 603161.SH,False,False
 603160.SH,True,False
+603159.SH,False,False
 603158.SH,False,False
 603156.SH,False,True
 603155.SH,False,False
