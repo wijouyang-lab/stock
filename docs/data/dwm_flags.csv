@@ -679,7 +679,6 @@
 605318.SH,True,False
 605305.SH,False,False
 605303.SH,False,False
-605300.SH,False,False
 605299.SH,False,False
 605298.SH,False,False
 605296.SH,True,True
@@ -1057,6 +1056,7 @@
 603366.SH,True,False
 603365.SH,True,False
 603363.SH,False,False
+603360.SH,True,False
 603358.SH,False,False
 603357.SH,True,False
 603356.SH,False,False
@@ -2648,6 +2648,7 @@
 301077.SZ,False,False
 301076.SZ,True,False
 301075.SZ,False,False
+301073.SZ,True,False
 301072.SZ,False,True
 301071.SZ,False,True
 301070.SZ,False,False
@@ -4178,7 +4179,6 @@
 002385.SZ,False,False
 002384.SZ,False,False
 002383.SZ,False,False
-002382.SZ,False,False
 002381.SZ,False,False
 002380.SZ,False,False
 002379.SZ,False,False
@@ -4839,7 +4839,6 @@
 000661.SZ,False,False
 000659.SZ,False,False
 000657.SZ,False,False
-000656.SZ,False,False
 000655.SZ,False,False
 000652.SZ,False,False
 000651.SZ,True,False
