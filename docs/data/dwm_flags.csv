@@ -1056,7 +1056,6 @@
 603366.SH,False,False
 603365.SH,True,False
 603363.SH,False,False
-603360.SH,False,False
 603358.SH,False,False
 603357.SH,False,False
 603356.SH,False,False
@@ -1694,7 +1693,6 @@
 600810.SH,False,False
 600809.SH,True,False
 600808.SH,False,False
-600807.SH,False,False
 600805.SH,False,False
 600803.SH,True,True
 600802.SH,False,False
@@ -3917,6 +3915,7 @@
 002693.SZ,False,False
 002692.SZ,False,False
 002690.SZ,True,False
+002689.SZ,True,False
 002688.SZ,False,False
 002687.SZ,True,True
 002686.SZ,False,False
